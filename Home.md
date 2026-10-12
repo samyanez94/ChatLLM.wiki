@@ -3,6 +3,8 @@
 ChatLLM is a native iOS chat app for experimenting with Apple's on-device Foundation Models
 and hosted models from OpenAI, Anthropic, and Google. It explores SwiftUI, local persistence,
 concurrency, and LLM integrations with a small Supabase backend and OpenRouter.
+Replies stream into the conversation with Markdown formatting, cancellable generation,
+and locally saved partial responses.
 
 - [App Overview](App-Overview) — features, models, and current limits.
 - [Architecture](Architecture) — state, persistence, and request flow.

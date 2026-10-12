@@ -68,7 +68,7 @@ See [Development](Development#run-the-app) for the plist path and build steps.
 
 | Method | Path | Result |
 | --- | --- | --- |
-| `POST` | `/functions/v1/chat` | Complete assistant text for the selected model |
+| `POST` | `/functions/v1/chat` | JSON reply or SSE stream for the selected model |
 
 Send the publishable key in the `apikey` header and use `Content-Type: application/json`.
 The `provider` field identifies the model author (`openai`, `anthropic`, or `google`),
@@ -97,7 +97,8 @@ Success returns the original ChatLLM identifiers and a complete reply, plus an
 
 Messages must contain nonempty text, use `user` or `assistant` roles, and end with a user
 message. Combined content is limited to **32,768 UTF-8 bytes**. Requests have a
-**60-second upstream timeout**. Streaming and automatic backend retries are not implemented.
+**60-second total upstream timeout**, including reading the streamed body. Automatic
+backend retries are not implemented.
 
 For follow-up turns, send the full transcript, including prior assistant replies.
 A syntactically valid legacy `continuation_id` is accepted and ignored. Responses omit it,
@@ -113,6 +114,35 @@ OpenRouter automatically selects and can fall back between hosting endpoints for
 requested model. The adapter does not request another model as a fallback or override
 account privacy settings. GPT-6 Astra uses low reasoning effort; other models use their
 OpenRouter model/provider defaults.
+
+### Streaming mode
+
+The same endpoint accepts `"stream": true`. Omitting it or setting it to `false`
+retains the JSON response above; authentication, model IDs, and transcript limits are unchanged.
+The iOS app opts into streaming. Successful streams return `text/event-stream`:
+
+```text
+event: delta
+data: {"text":"Hello"}
+
+event: delta
+data: {"text":" there!"}
+
+event: completed
+data: {"provider":"openai","model":"gpt-6-luna"}
+```
+
+Append each delta exactly as received. The terminal `completed` event identifies the
+selected ChatLLM model. EOF without completion is an interruption, not a successful reply.
+Failures before streaming starts use HTTP status codes and JSON errors. Once the stream
+has started, failures use a terminal `error` event with the same safe error envelope.
+Do not automatically retry after showing partial text: that would start another generation.
+
+Cancellation aborts the upstream fetch when the backend observes the disconnect.
+Propagation through the deployed gateway and provider-side billing cancellation are not
+guaranteed by the client’s Stop action. See the
+[SSE contract](https://github.com/samyanez94/ChatLLM/blob/main/supabase/functions/_shared/STREAMING.md)
+for terminal events, error payloads, limits, and verification details.
 
 ### Errors
 
@@ -147,6 +177,9 @@ curl --fail-with-body "$CHATLLM_ENDPOINT" \
   --data '{"provider":"openai","model":"gpt-6-luna","messages":[{"role":"user","content":"Reply with hello."}]}'
 ```
 
+To try streaming, add `"stream":true` to the request body and pass `--no-buffer`
+to `curl` so events are printed as they arrive.
+
 ## Run the backend tests
 
 You need Deno 2. Unit tests use fake OpenRouter responses and require no keys or network permissions.
@@ -160,7 +193,8 @@ deno check --no-lock --config supabase/functions/chat/deno.json supabase/functio
 
 The final type-check command may download Supabase dependencies on its first run.
 Tests cover request validation, model mappings, legacy continuations, full transcripts,
-response parsing, timeouts, and safe error translation.
+response parsing, timeouts, safe error translation, SSE fragmentation, terminal events,
+and cancellation.
 
 ## Update the model catalog
 

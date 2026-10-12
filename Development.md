@@ -34,6 +34,14 @@ on a Simulator for on-device generation; use a supported physical device for tha
 The app's configuration validator accepts HTTPS endpoints and publishable keys. Pointing
 it at a plain HTTP local Supabase URL requires development changes; it is not a plist-only switch.
 
+## Markdown dependency
+
+SwiftStreamingMarkdown v0.7.0 is pinned to its release commit because its dependencies
+include revision pins that SwiftPM rejects beneath a version-based dependency. Xcode may
+ask you to enable its Equatable compiler macro when first building. For trusted
+command-line builds, `-skipMacroValidation` can be added to the `xcodebuild` invocation;
+this applies to that invocation rather than changing global Xcode settings.
+
 ## Tests and previews
 
 In Xcode, choose an iPhone Simulator and use **Product > Test** (`⌘U`). To run from a terminal:
@@ -48,7 +56,8 @@ xcodebuild test \
 
 Choose a destination installed on your machine. Swift Testing covers model catalogs,
 provider creation, HTTP response validation, transcript handling, view-model state,
-local persistence, and restoration of older conversations. Tests use injected doubles
+local persistence, restoration of older conversations, SSE decoding, cancellation,
+partial-reply persistence, and the renderer’s latest-snapshot adapter. Tests use injected doubles
 and in-memory SwiftData containers; provider credentials are not needed.
 
 SwiftUI previews use `PreviewContainer` for in-memory chat data. They are useful for
@@ -69,7 +78,13 @@ without failing the workflow; test failures do fail it.
 
 - Start a chat and confirm the picker shows Apple plus eight hosted choices.
 - Send two turns to a hosted model and confirm the second reply retains context.
-- Check response progress, Markdown rendering, keyboard focus, and scrolling.
+- Check text arrives before completion, with paragraphs, lists, and fenced code blocks.
+- Stop midway and confirm the latest received text is retained with a Stopped label.
+- Leave a chat or background the app while generating; reopen and check the interrupted reply.
+- Scroll away during generation, then return to the bottom; incoming text should respect your position.
+- Enable Reduce Motion and confirm animation is bypassed.
+- Confirm saved history does not replay the streaming animation, including after scrolling away and back.
+- Check code blocks in light and dark mode, keyboard focus, and text selection.
 - Close and relaunch the app; reopen a chat and continue it.
 - Open a saved chat from the older lineup and confirm its original model and history remain.
 - Start a chat, send nothing, and return to the list; confirm it is cleaned up.

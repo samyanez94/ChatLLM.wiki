@@ -9,7 +9,7 @@ It is a personal learning project with local conversation history and no user-ac
 | --- | --- |
 | Chats | Browse saved conversations, newest activity first, with a title from the first user message |
 | Model selection | Choose a model grouped by author, with a description and availability information |
-| Conversation | Send text and read Markdown-formatted assistant replies |
+| Conversation | Stream on-device and hosted replies with animated Markdown, highlighted code, and a Stop control |
 | History | Save messages locally and restore conversations across app launches |
 | Older models | Continue saved chats with their original model even when it leaves the new-chat picker |
 | Deletion | Swipe to delete a conversation and its locally stored messages |
@@ -20,6 +20,20 @@ Chats abandoned before sending a message are removed when returning to the chat 
 The composer prevents blank submissions and overlapping replies. While a response is being
 generated, the transcript shows a progress indicator. Backend failures show a safe message
 and request ID when available. A failed generation keeps the user's submitted message in history.
+
+## Streaming replies
+
+Text appears while the model is generating. SwiftStreamingMarkdown handles live rendering,
+with the Xcode theme for code blocks. The same bubble remains through completion; saved
+history loads without animation. Reduce Motion displays received text without the effect.
+
+Stop cancels generation and saves received text with a **Stopped** label. Leaving the chat
+or backgrounding the app also cancels generation; partial output is marked **Interrupted**.
+A connection failure keeps the received text and shows an error. The next turn includes
+the saved partial answer, while status labels stay out of model prompts.
+
+Scrolling away from the bottom lets you read earlier messages without being pulled back
+by incoming text. Returning to the bottom resumes following the response.
 
 ## Models
 
@@ -60,7 +74,7 @@ upstream providers. There is no cross-device history synchronization.
 
 - Requires **iOS 26.5 or later**.
 - Conversations accept text; there are no attachment or voice controls.
-- Replies arrive as complete messages; response streaming is not implemented.
+- Active partial text is held in memory until generation ends; force-quitting can lose it.
 - Hosted transcripts have a combined **32 KiB UTF-8 content limit** and a **60-second upstream timeout**.
 - Chats use a fixed model; there is no in-conversation model switch.
 - The backend uses a publishable project key, with no per-user authentication or app-level quotas.

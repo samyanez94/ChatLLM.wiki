@@ -5,14 +5,33 @@ and a provider abstraction for on-device and hosted generation.
 
 ## Request flow
 
-A conversation's `ChatViewModel` calls `ChatProviding.generateReply(to:)`:
+A conversation's `ChatViewModel` calls `ChatProviding.streamReply(to:onUpdate:)`:
 
-- **On-device:** `FoundationModelsChatService` uses Apple's `LanguageModelSession`.
+- **On-device:** `FoundationModelsChatService` uses Apple's `LanguageModelSession.streamResponse`.
 - **Hosted:** `ChatLLMChatService` → `ChatLLMClient` → `URLSession` → Supabase `chat`
   function → OpenRouter → the selected model's hosting endpoint.
 
-Both paths return a complete reply string. The view model appends the assistant message
-and saves it locally. Each conversation gets its own provider service and fixed model.
+Both paths report cumulative text snapshots and return the final reply. The view model
+holds active text in memory and saves the assistant message when generation ends, including
+partial replies on cancellation or failure. Each conversation gets its own provider service
+and fixed model. Hosted requests opt into SSE with `stream: true`; the client consumes
+`URLSession.bytes(for:)`, appends `delta` events, validates `completed`, and treats an
+unexpected end of stream as an interruption.
+
+## Streaming presentation
+
+`StreamingMessageBubble` bridges the latest snapshot to `StreamedMarkdownView` through
+`StreamingMarkdownSource`. Its `AsyncStream` buffers only the newest snapshot, avoiding
+a backlog when rendering is slower than generation. Completion yields the final text
+and finishes the source without replacing the live renderer.
+
+`MessageList` gives live and persisted replies the same ID. Saved history uses
+`MarkdownView`; Stop and Reduce Motion also switch to that nonanimated renderer. Leaving
+the bubble finishes its source. A new adapter gets a new renderer identity because the
+library retains its source internally. Both renderers share the Xcode code-block theme.
+
+The adapter is presentation-only: network cancellation and saving remain the view model’s
+responsibility. There is no custom character timer or fade renderer.
 
 ## App state and navigation
 
@@ -37,11 +56,13 @@ cleans up conversations abandoned before a user message was sent.
 ## Persistence and restoration
 
 `Chat` stores provider/model IDs, timestamps, messages, and an optional legacy continuation
-ID. `ChatMessage` stores its role, text, sequence, and timestamp. Deleting a chat cascades
+ID. `ChatMessage` stores its role, text, sequence, timestamp, and completion status
+(`completed`, `stopped`, or `interrupted`). Deleting a chat cascades
 to its messages. `ChatSchemaV1` and `ChatMigrationPlan` currently define one schema version.
 
-Before generation, the view model saves the user message. After generation, it saves the
-assistant reply and provider continuation state. Save failures are surfaced to the user.
+Before generation, the view model saves the user message. When generation ends, it saves the
+complete or partial assistant reply and provider continuation state. Active snapshots
+are not written to SwiftData on every update; force-quitting can lose an unfinished reply. Save failures are surfaced to the user.
 
 Apple sessions are rebuilt from saved transcripts. Hosted services restore ordered messages
 and send the full transcript with each request. Legacy continuation IDs are accepted and
