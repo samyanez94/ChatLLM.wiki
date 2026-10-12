@@ -12,21 +12,21 @@ Solid arrows show the request path; dotted arrows show response updates.
 flowchart TD
     VM["ChatViewModel"] --> Provider["ChatProviding"]
 
-    Provider -->|On-device| Apple["FoundationModelsChatService"]
+    Provider --> Apple["FoundationModelsChatService"]
     Apple --> Session["LanguageModelSession.streamResponse"]
-    Session -.->|Text snapshots| Apple
-    Apple -.->|Cumulative snapshots and final reply| VM
+    Session -.-> Apple
+    Apple -.-> VM
 
-    Provider -->|Hosted| Remote["ChatLLMChatService"]
+    Provider --> Remote["ChatLLMChatService"]
     Remote --> Client["ChatLLMClient / URLSession"]
-    Client -->|"POST chat, stream: true"| API["Supabase chat function"]
+    Client --> API["Supabase chat function"]
     API --> Router["OpenRouter"]
     Router --> Model["Selected model's hosting endpoint"]
-    Model -.->|Streamed output| Router
-    Router -.->|Upstream SSE| API
-    API -.->|"SSE: delta, completed, error"| Client
-    Client -.->|Accumulated text updates| Remote
-    Remote -.->|Cumulative snapshots and final reply| VM
+    Model -.-> Router
+    Router -.-> API
+    API -.-> Client
+    Client -.-> Remote
+    Remote -.-> VM
 ```
 
 Both paths report cumulative text snapshots and return the final reply. The view model
