@@ -5,11 +5,29 @@ and a provider abstraction for on-device and hosted generation.
 
 ## Request flow
 
-A conversation's `ChatViewModel` calls `ChatProviding.streamReply(to:onUpdate:)`:
+A conversation's `ChatViewModel` calls `ChatProviding.streamReply(to:onUpdate:)`.
+Solid arrows show the request path; dotted arrows show response updates.
 
-- **On-device:** `FoundationModelsChatService` uses Apple's `LanguageModelSession.streamResponse`.
-- **Hosted:** `ChatLLMChatService` → `ChatLLMClient` → `URLSession` → Supabase `chat`
-  function → OpenRouter → the selected model's hosting endpoint.
+```mermaid
+flowchart TD
+    VM["ChatViewModel"] --> Provider["ChatProviding"]
+
+    Provider -->|On-device| Apple["FoundationModelsChatService"]
+    Apple --> Session["LanguageModelSession.streamResponse"]
+    Session -.->|Text snapshots| Apple
+    Apple -.->|Cumulative snapshots and final reply| VM
+
+    Provider -->|Hosted| Remote["ChatLLMChatService"]
+    Remote --> Client["ChatLLMClient / URLSession"]
+    Client -->|"POST chat, stream: true"| API["Supabase chat function"]
+    API --> Router["OpenRouter"]
+    Router --> Model["Selected model's hosting endpoint"]
+    Model -.->|Streamed output| Router
+    Router -.->|Upstream SSE| API
+    API -.->|"SSE: delta, completed, error"| Client
+    Client -.->|Accumulated text updates| Remote
+    Remote -.->|Cumulative snapshots and final reply| VM
+```
 
 Both paths report cumulative text snapshots and return the final reply. The view model
 holds active text in memory and saves the assistant message when generation ends, including
