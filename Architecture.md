@@ -13,20 +13,20 @@ flowchart TD
     VM["ChatViewModel"] --> Provider["ChatProviding"]
 
     Provider --> Apple["FoundationModelsChatService"]
-    Apple --> Session["LanguageModelSession.streamResponse"]
+    Apple --> Session["LanguageModelSession"]
     Session -.-> Apple
-    Apple -.-> VM
+    Apple -.-> Provider
 
     Provider --> Remote["ChatLLMChatService"]
-    Remote --> Client["ChatLLMClient / URLSession"]
-    Client --> API["Supabase chat function"]
+    Remote --> Client["ChatLLMClient"]
+    Client --> API["Supabase"]
     API --> Router["OpenRouter"]
-    Router --> Model["Selected model's hosting endpoint"]
+    Router --> Model["Providers"]
     Model -.-> Router
     Router -.-> API
     API -.-> Client
     Client -.-> Remote
-    Remote -.-> VM
+    Remote -.-> Provider
 ```
 
 Both paths report cumulative text snapshots and return the final reply. The view model
